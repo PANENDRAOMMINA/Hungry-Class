@@ -1,149 +1,129 @@
-using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.AI;
 
-/*patrol script inspired from blackthorn prod youtube channel */
+/* Moves the teacher around the class.
+
+   The teacher repeats two steps forever:
+   1. WalkTo     - walk to the next patrol point.
+   2. WatchClass - stop there, turn to the students and look with a wider view.
+
+   Catching students is done by Ai_Sensor. Drawing the red cone is done by Vision_Cone. */
 
 public class Patrol_Script : MonoBehaviour
 {
-    public GameObject[] patrol_points;
-    public int currentPointIndex;
-    public int wait_time;
+    [Header("Walking")]
+    public GameObject[] patrol_points; // visited in this order, then from the start again
+    [SerializeField] private float walk_speed = 2f;
 
-    public bool is_flag;
-    public bool Stop;
-    public NavMeshAgent agent;
-    
+    [Header("Stopping at a point")]
+    public float wait_time = 2f; // seconds the teacher stays at each point
+    [SerializeField] private float turn_speed = 240f; // degrees per second
 
-    private void Awake() 
+    [Header("View (angle of the red cone in degrees)")]
+    [SerializeField] private bool extended_view = true; // untick to keep the normal view while stopped
+    [SerializeField, Range(10, 170)] private float normal_angle = 60f;
+    [SerializeField, Range(10, 170)] private float extended_angle = 90f;
+    [SerializeField] private float view_change_time = 0.5f; // seconds to widen, and to narrow again
+
+    [Header("Current state (changed by the game)")]
+    public bool Stop; // set by Ai_Sensor when a student is caught
+
+    private const float Arrive_Distance = 0.2f;
+
+    private NavMeshAgent agent;
+    private Vision_Cone cone;
+    private Vector3 classCentre;
+    private float currentAngle;
+
+    private void Awake()
     {
-       agent = this.GetComponent<NavMeshAgent>();    
-
+        agent = GetComponent<NavMeshAgent>();
+        cone = GetComponentInChildren<Vision_Cone>();
     }
 
-
-    private void Update()
+    private void Start()
     {
-        
-            pursue();
-         
-            /*if (Vector3.Distance(this.transform.position, playerPos) < 5)
-            {
-                EnemyCube.speed = 3;
-                // this.transform.LookAt(player.transform.position);
-                followandshoot(playerPos);
-                //  Debug.Log("PlayerPos"+playerPos);
-                if (Physics.Raycast(ray, out rayHit, raylength))
-                {
-                    if (rayHit.collider.CompareTag("Player"))
-                    {
-                        //this.transform.LookAt(player.transform.position);
-                        if (isShooting)
-                        {
-                            return;
-                        }
-                        StartCoroutine(Shoot());
+        agent.speed = walk_speed;
+        currentAngle = normal_angle;
+        cone.SetAngle(currentAngle);
+        classCentre = FindClassCentre();
 
-                        // StartCoroutine(shoot());
-
-                    }
-                }
-            }
-            else
-            {
-                EnemyCube.isStopped = false;
-                //Debug.Log("targetCantsee" + TargetCanSee());
-                pursue();
-            }*/
-
-
-            /*if (transform.position!=patrol_points[currentPointIndex].transform.position)
-            {   
-                agent.SetDestination(patrol_points[currentPointIndex].transform.position);
-               // transform.position=Vector3.MoveTowards(transform.position,patrol_points[currentPointIndex].transform.position,3*Time.deltaTime);
-            }*/
-             
-              
-            
-               //Rotate();
-         }
-        
-        void seek(Vector3 location)
-        {
-            agent.SetDestination(location);
-        }
-    void pursue()
-    {
-        agent.speed = 2;
-        seek(patrol_points[currentPointIndex].transform.position);
-        //Debug.Log(agent.remainingDistance);
-        if (Vector3.Distance(agent.transform.position, patrol_points[currentPointIndex].transform.position) < 1)
-        {   
-            if(currentPointIndex == patrol_points.Length-1)  
-            {
-                currentPointIndex = 0;
-
-            }
-            else
-            {
-                currentPointIndex++;
-            }
-            // = Random.Range(0, gb.Length);
-            //Debug.Log("Start pursue" + currentWaypoint);
-
-        }
-        
-       /* if (agent.remainingDistance==0 )
-        {
-            if (currentPointIndex > patrol_points.Length)
-            {
-                currentPointIndex = 0;
-            }
-            else
-            {
-                currentPointIndex++;
-            }
-            
-                // = Random.Range(0, gb.Length);
-                                    //Debug.Log("Start pursue" + currentWaypoint);
-
-        }*/
+        StartCoroutine(Patrol());
     }
 
-
-    /*private void Rotate()
+    private IEnumerator Patrol()
     {
-        
-        Vector3 targetDirection = patrol_points[currentPointIndex].position - transform.position;
+        int pointIndex = 0;
 
-        // The step size is equal to speed times frame time.
-        float singleStep = 2 * Time.deltaTime;
+        while (!Stop)
+        {
+            yield return WalkTo(patrol_points[pointIndex].transform.position);
+            yield return WatchClass();
 
-        // Rotate the forward vector towards the target direction by one step
-        Vector3 newDirection = Vector3.RotateTowards(transform.forward, targetDirection, singleStep, 0.0f);
+            pointIndex = (pointIndex + 1) % patrol_points.Length; // back to 0 after the last point
+        }
+    }
 
-        // Draw a ray pointing at our target in
-        Debug.DrawRay(transform.position, newDirection, Color.red);
-
-        // Calculate a rotation a step closer to the target and applies rotation to this object
-        transform.rotation = Quaternion.LookRotation(newDirection);
-        
-    }   
-    /*IEnumerator Wait(int time)
+    private IEnumerator WalkTo(Vector3 point)
     {
-        yield return new WaitForSeconds(wait_time);
-         if(currentPointIndex+1<patrol_points.Length)
-         {
-             currentPointIndex++;
-         }
-         else
-         {
-             currentPointIndex=0;
-         }
-         is_flag=false;
-        
-    }*/
+        agent.SetDestination(point);
+
+        while (agent.pathPending || agent.remainingDistance > Arrive_Distance)
+            yield return null;
+
+        // wait until the teacher has really stopped, not just slowed down
+        while (agent.velocity.magnitude > 0.05f)
+            yield return null;
+    }
+
+    private IEnumerator WatchClass()
+    {
+        for (float elapsed = 0; elapsed < wait_time; elapsed += Time.deltaTime)
+        {
+            TurnTowards(classCentre);
+
+            // narrow the view again just before walking on
+            bool almostLeaving = elapsed > wait_time - view_change_time;
+            ChangeViewTowards(extended_view && !almostLeaving ? extended_angle : normal_angle);
+
+            yield return null;
+        }
+
+        currentAngle = normal_angle;
+        cone.SetAngle(currentAngle);
+    }
+
+    private void TurnTowards(Vector3 target)
+    {
+        Vector3 direction = target - transform.position;
+        direction.y = 0; // only turn left and right
+        if (direction == Vector3.zero) return;
+
+        Quaternion facingTarget = Quaternion.LookRotation(direction);
+        transform.rotation = Quaternion.RotateTowards(transform.rotation, facingTarget, turn_speed * Time.deltaTime);
+    }
+
+    // Moves the view a little closer to the wanted angle each frame, so the player sees it coming
+    private void ChangeViewTowards(float wantedAngle)
+    {
+        if (currentAngle == wantedAngle) return;
+
+        float degreesPerSecond = Mathf.Abs(extended_angle - normal_angle) / Mathf.Max(view_change_time, 0.01f);
+        currentAngle = Mathf.MoveTowards(currentAngle, wantedAngle, degreesPerSecond * Time.deltaTime);
+        cone.SetAngle(currentAngle);
+    }
+
+    // The middle of all the students, so adding or moving students needs no extra setup
+    private Vector3 FindClassCentre()
+    {
+        Human[] students = FindObjectsByType<Human>(FindObjectsSortMode.None);
+        if (students.Length == 0) return transform.position;
+
+        Vector3 total = Vector3.zero;
+        foreach (Human student in students)
+            total += student.transform.position;
+
+        return total / students.Length;
+    }
 }
