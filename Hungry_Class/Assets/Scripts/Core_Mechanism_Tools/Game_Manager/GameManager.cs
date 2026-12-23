@@ -71,20 +71,20 @@ public class GameManager : MonoBehaviour
     {
         scoreText.text = totalTime.ToString();
         yield return new WaitForSecondsRealtime(time);
-        if (totalTime == 0)
+       
             if (gameState == GameState.GAME_ON)
             {
-                Debug.Log("You Lose");
-                scoreText.text = totalTime.ToString();
-                yield return new WaitForSecondsRealtime(time);
-                if (totalTime < 1)
-                {
-                    SetGameState(GameState.GAME_OVER);
-                }
-                totalTime--;
-                StartCoroutine(CountDown(1));
+                if (totalTime == 0)
+                    Debug.Log("You Lose");
+                    scoreText.text = totalTime.ToString();
+                
+                    if (totalTime < 1)
+                    {
+                        SetGameState(GameState.GAME_OVER);
+                    }
+               totalTime--;
             }
-       
+        StartCoroutine(CountDown(1));
     }
 
     public void SetGameState(GameState gameState)

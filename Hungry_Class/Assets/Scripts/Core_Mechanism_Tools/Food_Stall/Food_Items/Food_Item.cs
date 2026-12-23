@@ -17,6 +17,8 @@ public class Food_Item : MonoBehaviour
     public int Number_of_Fooditems;
     public int Eating_Time;
 
+    private const float Drag_Height = 2f;
+
     private void Awake() 
     {
         Set_Camera();
@@ -32,17 +34,22 @@ public class Food_Item : MonoBehaviour
     //dragging the food in the screen 
     private void OnMouseDrag()
     {
+        if (Being_Eaten) return; // food can't be moved while it is being eaten
+        Debug.Log("Being Dragged");
         Ray ray=mainCamera.ScreenPointToRay(Input.mousePosition);
         is_dragging=true;
-        if(Physics.Raycast(ray,out RaycastHit raycastHit))
+        // follow the mouse on a flat plane, so other objects can't get in the way
+        Plane dragPlane=new Plane(Vector3.up,new Vector3(0,Drag_Height,0));
+        if(dragPlane.Raycast(ray,out float distance))
         {
-            transform.position=new Vector3(raycastHit.point.x,2,raycastHit.point.z);
+            transform.position=ray.GetPoint(distance);
         }
     }
     
     private  void OnMouseUp()
     {
-        
+        if (Being_Eaten) return;
+        Debug.Log("reset");
         is_dragging = false;
         if (Choosen_Human != null)//checks whether human is present or not
             if (Choosen_Human.had_food)//if the food item is with human
@@ -65,6 +72,7 @@ public class Food_Item : MonoBehaviour
 
     private void OnTriggerStay(Collider other)
     {
+        if (Being_Eaten) return;
         //if food object is in contact with the human 
         if(other.gameObject.CompareTag("Human"))
         {
@@ -75,6 +83,7 @@ public class Food_Item : MonoBehaviour
 
     private void OnTriggerExit(Collider other)
     {
+        if (Being_Eaten) return;
         /*if the food object is not in contact with the human , 
           so the food object chooses the human null ( why because there are
           no humans right ?? )
@@ -92,13 +101,16 @@ public class Food_Item : MonoBehaviour
 */
     IEnumerator Eating(float time)
    {
-        Choosen_Human.had_food=false;
+        Human eater=Choosen_Human; // remember who is eating until the food is finished
+        Being_Eaten=true;
+        eater.had_food=false;
         Number_of_Fooditems--;
-        Choosen_Human.is_eating=true;
+        eater.is_eating=true;
         yield return new WaitForSecondsRealtime(time);
-        Choosen_Human.is_eating=false;
-        Choosen_Human.Eaten(Energy);
+        eater.is_eating=false;
+        eater.Eaten(Energy);
         Choosen_Human=null;
+        Being_Eaten=false;
         Reset_Position();
    }
     

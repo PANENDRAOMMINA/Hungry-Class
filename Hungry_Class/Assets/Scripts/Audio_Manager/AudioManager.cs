@@ -10,9 +10,23 @@ public class AudioManager : MonoBehaviour
 
     private void Awake()
     {
-        _instance = this;
-        AddSounds();
+        // the menu scene has its own copy, so keep only the first one when we come back to it
+        if (_instance != null && _instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
 
+        _instance = this;
+        DontDestroyOnLoad(gameObject);
+        AddSounds();
+    }
+
+    // Safe to call from any scene, even when a level is played directly without the menu
+    public static void PlayClick()
+    {
+        if (_instance != null)
+            _instance.Play("ClickSound");
     }
 
     private void AddSounds()

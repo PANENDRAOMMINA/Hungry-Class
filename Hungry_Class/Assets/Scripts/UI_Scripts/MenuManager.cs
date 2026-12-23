@@ -12,50 +12,53 @@ public class MenuManager : MonoBehaviour
     private void Awake()
     {
         instance = this;
+        Time.timeScale = 1f; // the last scene may have left the game frozen (paused, won or lost)
     }
 
     public void play()
     {
-        AudioManager._instance.Play("ClickSound");
+        AudioManager.PlayClick();
         SceneManager.LoadScene(1);
     }
 
     public void exit()
     {
-        AudioManager._instance.Play("ClickSound");
+        AudioManager.PlayClick();
         Application.Quit();
     }
 
     public void Menu()
     {
-        AudioManager._instance.Play("ClickSound");
+        AudioManager.PlayClick();
         SceneManager.LoadScene("MenuScene");
         
     }
     public void pause()
     {
-        AudioManager._instance.Play("ClickSound");
+        AudioManager.PlayClick();
         Time.timeScale = 0f;
         GameManager._instance.SetGameState(GameState.PAUSE);
         
     }
+
     public void Resume()
     {
-        AudioManager._instance.Play("ClickSound");
+        AudioManager.PlayClick();
         Time.timeScale = 1f;
         GameManager._instance.SetGameState(GameState.GAME_ON);
         
     }
+
     public void Restart()
     {
-        AudioManager._instance.Play("ClickSound");
+        AudioManager.PlayClick();
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
       
     }
 
     public void SettingsEnable()
     {
-        AudioManager._instance.Play("ClickSound");
+        AudioManager.PlayClick();
         settingCanvas.SetActive(true);
 
     }
