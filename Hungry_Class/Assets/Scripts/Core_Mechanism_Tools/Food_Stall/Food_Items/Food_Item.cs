@@ -18,10 +18,15 @@ public class Food_Item : MonoBehaviour
     public int Eating_Time;
 
     private const float Drag_Height = 2f;
+    private const float Picked_Size = 1.4f;        // how much bigger a food looks when it is picked by tapping
+    private const float Food_To_Student_Gap = 1.5f; // how far in front of the student a tapped food is placed
+
+    private Vector3 normalScale;
 
     private void Awake() 
     {
         Set_Camera();
+        normalScale = transform.localScale;
     }
     
 
@@ -31,9 +36,10 @@ public class Food_Item : MonoBehaviour
     }
     
     
-    //dragging the food in the screen 
+    //dragging the food in the screen (only in Drag mode, tapping is handled in TapToFeed)
     private void OnMouseDrag()
     {
+        if (ControlSettings.Mode != ControlMode.Drag) return;
         if (Being_Eaten) return; // food can't be moved while it is being eaten
         Debug.Log("Being Dragged");
         Ray ray=mainCamera.ScreenPointToRay(Input.mousePosition);
@@ -48,16 +54,32 @@ public class Food_Item : MonoBehaviour
     
     private  void OnMouseUp()
     {
-        if (Being_Eaten) return;
+        if (Being_Eaten || !is_dragging) return;
         Debug.Log("reset");
         is_dragging = false;
 
         bool droppedOnHuman = Choosen_Human != null && Choosen_Human.had_food;
 
         if (droppedOnHuman && Choosen_Human.CanEat)
-            StartCoroutine(Eating(Eating_Time));
+            StartCoroutine(Eating(Choosen_Human, Eating_Time));
         else
             Reset_Position(); // missed, or the student is satisfied or already eating
+    }
+
+    // Tap mode: makes the food bigger while it is picked
+    public void ShowPicked(bool picked)
+    {
+        transform.localScale = picked ? normalScale * Picked_Size : normalScale;
+    }
+
+    // Tap mode: puts the food in front of the student, who starts eating it
+    public void FeedTo(Human student)
+    {
+        Vector3 studentPosition = student.transform.position;
+        Vector3 towardsCamera = (mainCamera.transform.position - studentPosition).normalized;
+        transform.position = studentPosition + towardsCamera * Food_To_Student_Gap;
+
+        StartCoroutine(Eating(student, Eating_Time));
     }
 
     private void Reset_Position()
@@ -98,9 +120,8 @@ public class Food_Item : MonoBehaviour
     the human energy will rises
     the human will not have the food anymore since he eats the food
 */
-    IEnumerator Eating(float time)
+    IEnumerator Eating(Human eater, float time)
    {
-        Human eater=Choosen_Human; // remember who is eating until the food is finished
         Being_Eaten=true;
         eater.had_food=false;
         Number_of_Fooditems--;
