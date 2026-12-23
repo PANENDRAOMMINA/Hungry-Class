@@ -1,52 +1,76 @@
-using System;
-using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 
+/* A student in the classroom.
 
-/* Humans are the main game object in a game , every human has hunger index
-and it needs food . if the human has 0 energy , the game is lost */
+   - Starts with a random amount of energy (0 = starving, 100 = full).
+   - Loses energy over time. If it reaches 0, the game is lost.
+   - Gains energy by eating. At 100 the student is satisfied and stops getting hungry.
+   - When every student is satisfied, the GameManager ends the game with a win. */
 
 public class Human : MonoBehaviour
 {
+    private const float Full_Energy = 100f;
 
-   public bool is_eating=false;
-   public bool had_food;
-   public int Hunger;
+    [Header("Energy settings (0 to 100)")]
+    [SerializeField] private float minStartEnergy = 30f;
+    [SerializeField] private float maxStartEnergy = 60f;
+    [SerializeField] private float energyLostPerSecond = 2f;
 
-   
-   public float slider_Energy_Constant=0.1f;
+    [Header("UI")]
+    public Slider Hunger_Food; // the energy bar above the student
 
-   public Slider Hunger_Food;
+    [Header("Current state (changed by the game)")]
+    public bool is_eating = false; // the teacher's sensor checks this
+    public bool had_food;          // true while food is touching the student
+    [SerializeField] private float energy;
 
-   private void Awake()
-   {
-      Hunger_Food.value=1;
-     // slider_Energy_Constant=Hunger_Food.value/Hunger;
-   }
+    public bool IsSatisfied { get; private set; }
 
-
-   // energy decreases per time 
-   private void Update()
-   {
-      Decrease_Energy();
-      if(Hunger_Food.value==0)
-      {
-            GameManager._instance.SetGameState(GameState.GAME_OVER);
-      }
-   }
-
-    private void Decrease_Energy()
+    // A student eats one food at a time, and refuses food once satisfied
+    public bool CanEat
     {
-        Hunger_Food.value-=slider_Energy_Constant*Time.deltaTime;
+        get { return !IsSatisfied && !is_eating; }
     }
 
+    private void Awake()
+    {
+        SetEnergy(Random.Range(minStartEnergy, maxStartEnergy));
+        Debug.Log(name + " starts with " + energy.ToString("0") + " energy");
+    }
 
-    public void Eaten(int x)
-   {
-      GameManager._instance.Increase_Progress();
-      Hunger_Food.value+=slider_Energy_Constant*x;  
-   }
-   
+    private void Update()
+    {
+        if (IsSatisfied) return;
+
+        SetEnergy(energy - energyLostPerSecond * Time.deltaTime);
+
+        if (energy <= 0)
+            GameManager._instance.SetGameState(GameState.GAME_OVER);
+    }
+
+    // Called by Food_Item when the student finishes eating
+    public void Eaten(int foodEnergy)
+    {
+        if (IsSatisfied) return;
+
+        SetEnergy(energy + foodEnergy);
+        Debug.Log(name + " ate " + foodEnergy + " energy and now has " + energy.ToString("0"));
+
+        if (energy >= Full_Energy)
+            BecomeSatisfied();
+    }
+
+    private void BecomeSatisfied()
+    {
+        IsSatisfied = true;
+        GameManager._instance.StudentSatisfied();
+    }
+
+    // The only place energy changes, so the bar always matches the value
+    private void SetEnergy(float newEnergy)
+    {
+        energy = Mathf.Clamp(newEnergy, 0, Full_Energy);
+        Hunger_Food.value = energy / Full_Energy; // the bar goes from 0 to 1
+    }
 }

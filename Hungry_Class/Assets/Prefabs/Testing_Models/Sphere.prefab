@@ -110,7 +110,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9b444621e8d5d3841bbcdc15df9247f7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Energy: 200
+  Energy: 25
   is_dragging: 0
   my_place: {x: 0, y: 0, z: 0}
   Choosen_Human: {fileID: 0}

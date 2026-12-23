@@ -7,7 +7,7 @@ public class Food_Item : MonoBehaviour
 
 
     //Common parameters for Food_Item
-    public int Energy;
+    public int Energy; // how much energy the student gains (100 fills an empty student)
     private Camera mainCamera;
     public bool is_dragging;
     public Vector3 my_place;
@@ -51,14 +51,13 @@ public class Food_Item : MonoBehaviour
         if (Being_Eaten) return;
         Debug.Log("reset");
         is_dragging = false;
-        if (Choosen_Human != null)//checks whether human is present or not
-            if (Choosen_Human.had_food)//if the food item is with human
-            {
-                StartCoroutine(Eating(Eating_Time));
-            }
-       if(Choosen_Human==null) //if there is no human selected then ..
-             Reset_Position();
-            
+
+        bool droppedOnHuman = Choosen_Human != null && Choosen_Human.had_food;
+
+        if (droppedOnHuman && Choosen_Human.CanEat)
+            StartCoroutine(Eating(Eating_Time));
+        else
+            Reset_Position(); // missed, or the student is satisfied or already eating
     }
 
     private void Reset_Position()
@@ -106,7 +105,7 @@ public class Food_Item : MonoBehaviour
         eater.had_food=false;
         Number_of_Fooditems--;
         eater.is_eating=true;
-        yield return new WaitForSecondsRealtime(time);
+        yield return new WaitForSeconds(time); // stops while the game is paused
         eater.is_eating=false;
         eater.Eaten(Energy);
         Choosen_Human=null;
