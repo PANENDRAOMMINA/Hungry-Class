@@ -18,7 +18,7 @@ public class GameManager : MonoBehaviour
     [Header("Timer")]
 
     [SerializeField] private TMP_Text scoreText;
-    [SerializeField] private float totalTime;
+    [SerializeField] private int totalTime; // length of the round in seconds
 
     [Header("Screens")]
     [SerializeField] private GameObject pauseCanvas;
@@ -40,7 +40,7 @@ public class GameManager : MonoBehaviour
             _instance = this;
         if (Time.timeScale == 0)
             Time.timeScale = 1f;
-        StartCoroutine(CountDown(1));
+        StartCoroutine(CountDown());
     }
 
     private void Start()
@@ -80,24 +80,25 @@ public class GameManager : MonoBehaviour
 
     }
 
-    IEnumerator CountDown(int time)
+    // Counts down once per second. Reaching 0 loses the game.
+    IEnumerator CountDown()
     {
-        scoreText.text = totalTime.ToString();
-        yield return new WaitForSecondsRealtime(time);
-       
-            if (gameState == GameState.GAME_ON)
-            {
-                if (totalTime == 0)
-                    Debug.Log("You Lose");
-                    scoreText.text = totalTime.ToString();
-                
-                    if (totalTime < 1)
-                    {
-                        SetGameState(GameState.GAME_OVER);
-                    }
-               totalTime--;
-            }
-        StartCoroutine(CountDown(1));
+        int timeLeft = totalTime;
+        scoreText.text = timeLeft.ToString();
+
+        while (timeLeft > 0)
+        {
+            yield return new WaitForSeconds(1); // stands still while the game is paused
+
+            bool roundIsOver = gameState == GameState.GAME_OVER || gameState == GameState.GAME_WIN;
+            if (roundIsOver) yield break;
+
+            timeLeft--;
+            scoreText.text = timeLeft.ToString();
+        }
+
+        Debug.Log("Time is up");
+        SetGameState(GameState.GAME_OVER);
     }
 
     public void SetGameState(GameState gameState)
