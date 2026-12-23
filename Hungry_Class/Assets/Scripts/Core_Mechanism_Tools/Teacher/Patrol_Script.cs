@@ -13,7 +13,9 @@ using UnityEngine.AI;
 public class Patrol_Script : MonoBehaviour
 {
     [Header("Walking")]
-    public GameObject[] patrol_points; // visited in this order, then from the start again
+    public GameObject[] patrol_points; // visited in this order
+    [Tooltip("Off = full shape: A B C, A B C...   On = to and fro: A B C, B A...")]
+    [SerializeField] private bool to_and_fro = false;
     [SerializeField] private float walk_speed = 2f;
 
     [Header("Stopping at a point")]
@@ -55,14 +57,32 @@ public class Patrol_Script : MonoBehaviour
     private IEnumerator Patrol()
     {
         int pointIndex = 0;
+        int direction = 1; // 1 = forwards through the points, -1 = backwards (only used by to and fro)
 
         while (!Stop)
         {
             yield return WalkTo(patrol_points[pointIndex].transform.position);
             yield return WatchClass();
 
-            pointIndex = (pointIndex + 1) % patrol_points.Length; // back to 0 after the last point
+            if (to_and_fro)
+            {
+                direction = FindDirection(pointIndex, direction);
+                pointIndex += direction;
+            }
+            else
+            {
+                pointIndex = (pointIndex + 1) % patrol_points.Length; // back to 0 after the last point
+            }
         }
+    }
+
+    // Used by to and fro: turns around at the last point and at the first point
+    private int FindDirection(int pointIndex, int direction)
+    {
+        if (patrol_points.Length < 2) return 0; // nowhere else to go
+        if (pointIndex == patrol_points.Length - 1) return -1;
+        if (pointIndex == 0) return 1;
+        return direction;
     }
 
     private IEnumerator WalkTo(Vector3 point)

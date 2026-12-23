@@ -35,9 +35,9 @@ public static class LevelChecker
         public float busySeconds;   // the next food appears when the last one is finished
     }
 
-    public static Result Check(LevelSettings settings)
+    public static Result Check(LevelSettings settings, int studentCount)
     {
-        Student[] students = CreateStudents(settings);
+        Student[] students = CreateStudents(settings, studentCount);
         Tray[] trays = CreateTrays(settings);
         float playerBusySeconds = 0;
 
@@ -64,9 +64,9 @@ public static class LevelChecker
         return Lose("There is not enough time to satisfy every student.");
     }
 
-    private static Student[] CreateStudents(LevelSettings settings)
+    private static Student[] CreateStudents(LevelSettings settings, int studentCount)
     {
-        Student[] students = new Student[settings.StudentCount];
+        Student[] students = new Student[studentCount];
 
         for (int i = 0; i < students.Length; i++)
         {

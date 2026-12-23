@@ -23,6 +23,7 @@ public class LevelSettings
     public List<FoodChoice> foods = new List<FoodChoice>();
 
     // Teacher
+    public bool toAndFro = false; // false = full shape (A B C, A B C), true = to and fro (A B C, B A)
     public float walkSpeed = 2f;
     public float waitTime = 2f;
     public bool extendedView = true;

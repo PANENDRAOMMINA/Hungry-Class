@@ -5,7 +5,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/* Does the work for the Level Editor window:
+/* Does the work for the Level Editor window (the Sandbox uses parts of it too):
 
    - CreateLevel  copies the template level to a new scene and applies the settings.
    - ReadLevel    reads the settings from the open level.
@@ -15,10 +15,10 @@ public static class LevelBuilder
 {
     public const string Template_Path = "Assets/Scenes/Sandbox(Programming).unity";
     public const string Levels_Folder = "Assets/Scenes/Levels";
-    private const string Student_Prefab_Path = "Assets/Prefabs/human (1).prefab";
+    public const string Student_Prefab_Path = "Assets/Prefabs/human (1).prefab";
 
     // Classroom layout (x = left/right, z = front/back, the food stall is at the front)
-    private const float Student_Height = 2.61f;
+    public const float Student_Height = 2.61f;
     private const float Space_Between_Students = 3.8f;
     private const float Space_Between_Rows = 4.2f;
     private const float Class_Centre_Z = 2.5f;
@@ -58,7 +58,7 @@ public static class LevelBuilder
     }
 
     // Unity can only load scenes that are in the build list
-    private static void AddToBuildList(string path)
+    public static void AddToBuildList(string path)
     {
         List<EditorBuildSettingsScene> scenes = EditorBuildSettings.scenes.ToList();
         if (scenes.Any(scene => scene.path == path)) return;
@@ -82,13 +82,13 @@ public static class LevelBuilder
         return SceneManager.GetActiveScene().path == Template_Path;
     }
 
-    private static Patrol_Script FindTeacher()
+    public static Patrol_Script FindTeacher()
     {
         // finds only active objects, so the old switched off TeacherMain is ignored
         return Object.FindFirstObjectByType<Patrol_Script>();
     }
 
-    private static Human[] FindStudents()
+    public static Human[] FindStudents()
     {
         return Object.FindObjectsByType<Human>(FindObjectsSortMode.None);
     }
@@ -117,6 +117,7 @@ public static class LevelBuilder
             settings.foods.Add(new FoodChoice { prefab = food.Food_Item, amount = food.Number_of_Fooditems });
 
         SerializedObject teacher = new SerializedObject(FindTeacher());
+        settings.toAndFro = teacher.FindProperty("to_and_fro").boolValue;
         settings.walkSpeed = teacher.FindProperty("walk_speed").floatValue;
         settings.waitTime = teacher.FindProperty("wait_time").floatValue;
         settings.extendedView = teacher.FindProperty("extended_view").boolValue;
@@ -230,7 +231,9 @@ public static class LevelBuilder
         EditorUtility.SetDirty(teacher);
     }
 
-    private static void ApplyStudentEnergy(LevelSettings settings)
+    // These four change one part of the level each. They can be undone with Ctrl+Z.
+
+    public static void ApplyStudentEnergy(LevelSettings settings)
     {
         foreach (Human human in FindStudents())
         {
@@ -238,13 +241,14 @@ public static class LevelBuilder
             student.FindProperty("minStartEnergy").floatValue = settings.minStartEnergy;
             student.FindProperty("maxStartEnergy").floatValue = settings.maxStartEnergy;
             student.FindProperty("energyLostPerSecond").floatValue = settings.energyLostPerSecond;
-            student.ApplyModifiedPropertiesWithoutUndo();
+            student.ApplyModifiedProperties();
         }
     }
 
-    private static void ApplyFoods(LevelSettings settings)
+    public static void ApplyFoods(LevelSettings settings)
     {
         Stall stall = Object.FindFirstObjectByType<Stall>();
+        Undo.RecordObject(stall, "Change foods");
         stall.Food_Item_Spawn = new Food_Item_Spawn[settings.foods.Count];
 
         for (int i = 0; i < settings.foods.Count; i++)
@@ -253,32 +257,39 @@ public static class LevelBuilder
             {
                 Food_Item = settings.foods[i].prefab,
                 Number_of_Fooditems = settings.foods[i].amount,
-                Basket_Position_Left = CentredPosition(i, settings.foods.Count, Space_Between_Foods)
+                Basket_Position_Left = FindFoodX(i, settings.foods.Count)
             };
         }
 
         EditorUtility.SetDirty(stall);
     }
 
-    private static void ApplyTeacher(LevelSettings settings)
+    // How far left or right a food is on the stall
+    public static float FindFoodX(int index, int foodCount)
+    {
+        return CentredPosition(index, foodCount, Space_Between_Foods);
+    }
+
+    public static void ApplyTeacher(LevelSettings settings)
     {
         SerializedObject teacher = new SerializedObject(FindTeacher());
+        teacher.FindProperty("to_and_fro").boolValue = settings.toAndFro;
         teacher.FindProperty("walk_speed").floatValue = settings.walkSpeed;
         teacher.FindProperty("wait_time").floatValue = settings.waitTime;
         teacher.FindProperty("extended_view").boolValue = settings.extendedView;
         teacher.FindProperty("normal_angle").floatValue = settings.normalAngle;
         teacher.FindProperty("extended_angle").floatValue = settings.extendedAngle;
-        teacher.ApplyModifiedPropertiesWithoutUndo();
+        teacher.ApplyModifiedProperties();
 
         SerializedObject cone = new SerializedObject(FindTeacher().GetComponentInChildren<Vision_Cone>());
         cone.FindProperty("view_distance").floatValue = settings.viewDistance;
-        cone.ApplyModifiedPropertiesWithoutUndo();
+        cone.ApplyModifiedProperties();
     }
 
-    private static void ApplyTimer(LevelSettings settings)
+    public static void ApplyTimer(LevelSettings settings)
     {
         SerializedObject gameManager = new SerializedObject(Object.FindFirstObjectByType<GameManager>());
         gameManager.FindProperty("totalTime").intValue = settings.roundSeconds;
-        gameManager.ApplyModifiedPropertiesWithoutUndo();
+        gameManager.ApplyModifiedProperties();
     }
 }
