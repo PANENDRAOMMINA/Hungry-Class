@@ -19,6 +19,7 @@ public class Human : MonoBehaviour
 
     [Header("UI")]
     public Slider Hunger_Food; // the energy bar above the student
+    public Slider Eating_Bar;  // above the energy bar, only visible while eating
 
     [Header("Current state (changed by the game)")]
     public bool is_eating = false; // the teacher's sensor checks this
@@ -49,9 +50,26 @@ public class Human : MonoBehaviour
             GameManager._instance.SetGameState(GameState.GAME_OVER);
     }
 
-    // Called by Food_Item when the student finishes eating
+    // Eating step 1: called by Food_Item when the student starts eating
+    public void StartEating()
+    {
+        is_eating = true;
+        ShowEatingProgress(0);
+        Eating_Bar.gameObject.SetActive(true);
+    }
+
+    // Eating step 2: called every frame while eating (0 = just started, 1 = finished)
+    public void ShowEatingProgress(float progress)
+    {
+        Eating_Bar.value = progress;
+    }
+
+    // Eating step 3: called by Food_Item when the student finishes eating
     public void Eaten(int foodEnergy)
     {
+        is_eating = false;
+        Eating_Bar.gameObject.SetActive(false);
+
         if (IsSatisfied) return;
 
         SetEnergy(energy + foodEnergy);

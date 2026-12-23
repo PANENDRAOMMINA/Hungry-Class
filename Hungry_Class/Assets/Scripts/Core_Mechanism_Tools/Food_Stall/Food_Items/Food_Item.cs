@@ -104,9 +104,15 @@ public class Food_Item : MonoBehaviour
         Being_Eaten=true;
         eater.had_food=false;
         Number_of_Fooditems--;
-        eater.is_eating=true;
-        yield return new WaitForSeconds(time); // stops while the game is paused
-        eater.is_eating=false;
+        eater.StartEating();
+
+        // fill the eating bar until the time is up (deltaTime is 0 while the game is paused)
+        for (float elapsed = 0; elapsed < time; elapsed += Time.deltaTime)
+        {
+            eater.ShowEatingProgress(elapsed / time);
+            yield return null;
+        }
+
         eater.Eaten(Energy);
         Choosen_Human=null;
         Being_Eaten=false;
