@@ -17,9 +17,12 @@ public class Food_Item : MonoBehaviour
     public int Number_of_Fooditems;
     public int Eating_Time;
 
-    private const float Drag_Height = 2f;
+    // The food the player is dragging or has picked, or null. The students look at it.
+    public static Food_Item InHand { get; private set; }
+
+    private const float Drag_Height = 3f;          // high enough to pass over the desks
     private const float Picked_Size = 1.4f;        // how much bigger a food looks when it is picked by tapping
-    private const float Food_To_Student_Gap = 1.5f; // how far in front of the student a tapped food is placed
+    private const float Food_To_Student_Gap = 1.5f; // how far in front of the student the food is placed
 
     private Vector3 normalScale;
 
@@ -44,6 +47,7 @@ public class Food_Item : MonoBehaviour
         Debug.Log("Being Dragged");
         Ray ray=mainCamera.ScreenPointToRay(Input.mousePosition);
         is_dragging=true;
+        InHand=this;
         // follow the mouse on a flat plane, so other objects can't get in the way
         Plane dragPlane=new Plane(Vector3.up,new Vector3(0,Drag_Height,0));
         if(dragPlane.Raycast(ray,out float distance))
@@ -57,11 +61,12 @@ public class Food_Item : MonoBehaviour
         if (Being_Eaten || !is_dragging) return;
         Debug.Log("reset");
         is_dragging = false;
+        InHand = null;
 
         bool droppedOnHuman = Choosen_Human != null && Choosen_Human.had_food;
 
         if (droppedOnHuman && Choosen_Human.CanEat)
-            StartCoroutine(Eating(Choosen_Human, Eating_Time));
+            FeedTo(Choosen_Human);
         else
             Reset_Position(); // missed, or the student is satisfied or already eating
     }
@@ -70,9 +75,10 @@ public class Food_Item : MonoBehaviour
     public void ShowPicked(bool picked)
     {
         transform.localScale = picked ? normalScale * Picked_Size : normalScale;
+        InHand = picked ? this : null;
     }
 
-    // Tap mode: puts the food in front of the student, who starts eating it
+    // Both modes: puts the food in front of the student, who starts eating it
     public void FeedTo(Human student)
     {
         Vector3 studentPosition = student.transform.position;
