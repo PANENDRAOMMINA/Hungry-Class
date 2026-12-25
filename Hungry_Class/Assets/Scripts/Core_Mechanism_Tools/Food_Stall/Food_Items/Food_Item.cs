@@ -33,6 +33,21 @@ public class Food_Item : MonoBehaviour
     }
     
 
+    // Used by Stall: puts the food on its tray, ready for a new round
+    public void Setup(Vector3 place, int amount)
+    {
+        my_place = place;
+        Number_of_Fooditems = amount;
+
+        Being_Eaten = false;
+        is_dragging = false;
+        Choosen_Human = null;
+        if (InHand == this) InHand = null;
+
+        transform.localScale = normalScale;
+        if (TryGetComponent(out Rigidbody body)) body.linearVelocity = Vector3.zero;
+    }
+
     private void Set_Camera()
     {
         mainCamera = GameObject.Find("Main Camera").GetComponent<Camera>();

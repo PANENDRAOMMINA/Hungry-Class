@@ -28,6 +28,7 @@ public static class SandboxDrawing
 
         DrawTeacherView(settings);
         DrawRoute(settings.toAndFro);
+        DrawStartEnergies();
         DrawFoodAmounts(settings);
         DrawPlacePreview();
     }
@@ -84,6 +85,20 @@ public static class SandboxDrawing
             }
 
             DrawLabel(from, (i + 1).ToString());
+            DrawLabel(from + Vector3.back * 0.9f, SandboxScene.FindWaitTime(points[i]).ToString("0.#") + "s", Color.blue);
+        }
+    }
+
+    // ---------- Students ----------
+
+    // Shows the starting energy on every bench, for example "50" or "30-60"
+    private static void DrawStartEnergies()
+    {
+        foreach (Transform student in SandboxScene.FindStudents())
+        {
+            Vector2 energy = SandboxScene.FindStartEnergy(student);
+            string text = energy.x == energy.y ? energy.x.ToString("0") : energy.x.ToString("0") + "-" + energy.y.ToString("0");
+            DrawLabel(student.position + new Vector3(0, -0.5f, -2.1f), text, Color.black);
         }
     }
 
@@ -92,7 +107,7 @@ public static class SandboxDrawing
     private static void DrawFoodAmounts(LevelSettings settings)
     {
         for (int i = 0; i < settings.foods.Count; i++)
-            DrawLabel(new Vector3(LevelBuilder.FindFoodX(i, settings.foods.Count), Tray_Height, Stall_Z - 1.2f), "x" + settings.foods[i].amount);
+            DrawLabel(new Vector3(Stall.FindFoodX(i, settings.foods.Count), Tray_Height, Stall_Z - 1.2f), "x" + settings.foods[i].amount);
     }
 
     // Shows the trays and foods. Called for every camera, just before it makes its picture.
@@ -155,12 +170,15 @@ public static class SandboxDrawing
 
     private static void DrawLabel(Vector3 position, string text)
     {
-        if (labelStyle == null)
-        {
-            labelStyle = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, fontSize = 15 };
-            labelStyle.normal.textColor = Color.white;
-        }
+        DrawLabel(position, text, Color.white);
+    }
 
+    private static void DrawLabel(Vector3 position, string text, Color color)
+    {
+        if (labelStyle == null)
+            labelStyle = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, fontSize = 15 };
+
+        labelStyle.normal.textColor = color;
         Handles.Label(position, text, labelStyle);
     }
 }

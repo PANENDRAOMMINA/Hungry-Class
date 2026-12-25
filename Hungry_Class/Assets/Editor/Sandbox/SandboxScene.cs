@@ -3,10 +3,9 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
-/* Finds, places and checks the things in the sandbox scene, and creates new levels from it.
+/* Finds, places and checks the things in the sandbox scene. LevelFiles saves them as a level.
 
    The students and patrol points are normal objects in the scene, so you can also
    move, copy and delete them like anything else in Unity.
@@ -33,10 +32,6 @@ public static class SandboxScene
 
     private const float Patrol_Point_Height = 1.93f;
     private const string Patrol_Points_Name = "Patrol_Points";
-
-    // The middle and the size of the bench with its student, seen from the student
-    private static readonly Vector3 Bench_Centre = new Vector3(0, -1f, -0.9f);
-    private static readonly Vector3 Bench_Size = new Vector3(2.4f, 2.4f, 2.4f);
 
     static SandboxScene()
     {
@@ -70,7 +65,7 @@ public static class SandboxScene
 
     public static Bounds FindBenchBounds(Transform student)
     {
-        return new Bounds(student.position + Bench_Centre, Bench_Size);
+        return new Bounds(student.position + BenchObstacle.Centre, BenchObstacle.Size);
     }
 
     public static Vector2 FlatPosition(Transform item)
@@ -101,12 +96,7 @@ public static class SandboxScene
         student.transform.position = new Vector3(position.x, LevelBuilder.Student_Height, position.y);
         student.GetComponentInChildren<Canvas>().worldCamera = Camera.main;
 
-        // makes the teacher walk around the bench instead of through it
-        NavMeshObstacle obstacle = student.AddComponent<NavMeshObstacle>();
-        obstacle.shape = NavMeshObstacleShape.Box;
-        obstacle.center = Bench_Centre;
-        obstacle.size = Bench_Size;
-        obstacle.carving = true;
+        BenchObstacle.AddTo(student);
 
         // a new student gets the same energy settings as the others
         if (otherStudent != null) CopyEnergy(otherStudent, student.GetComponent<Human>());
@@ -136,6 +126,7 @@ public static class SandboxScene
         GameObject point = new GameObject("Patrol Point");
         point.transform.SetParent(parent.transform);
         point.transform.position = new Vector3(position.x, Patrol_Point_Height, position.y);
+        point.AddComponent<Patrol_Point>().wait_seconds = LevelBuilder.FindTeacher().wait_time;
 
         Undo.RegisterCreatedObjectUndo(point, "Place patrol point");
         UpdateRoute();
@@ -151,6 +142,12 @@ public static class SandboxScene
     {
         Undo.DestroyObjectImmediate(item.gameObject);
         UpdateRoute();
+    }
+
+    public static void RemoveAll()
+    {
+        foreach (Transform student in FindStudents()) Undo.DestroyObjectImmediate(student.gameObject);
+        foreach (Transform point in FindPatrolPoints()) Undo.DestroyObjectImmediate(point.gameObject);
     }
 
     // Back to two students and a simple route. The other settings stay the same.
@@ -174,6 +171,47 @@ public static class SandboxScene
             Undo.RecordObject(items[i], "Clear classroom");
             MoveTo(items[i], positions[i]);
         }
+    }
+
+    // ---------- Settings of one student or patrol point ----------
+
+    public static void SetStartEnergy(Transform student, float min, float max)
+    {
+        SerializedObject data = new SerializedObject(student.GetComponent<Human>());
+        data.FindProperty("minStartEnergy").floatValue = min;
+        data.FindProperty("maxStartEnergy").floatValue = max;
+        data.ApplyModifiedProperties();
+    }
+
+    public static Vector2 FindStartEnergy(Transform student) // x = lowest, y = highest
+    {
+        SerializedObject data = new SerializedObject(student.GetComponent<Human>());
+        return new Vector2(data.FindProperty("minStartEnergy").floatValue, data.FindProperty("maxStartEnergy").floatValue);
+    }
+
+    public static void SetForAllStudents(string setting, float value)
+    {
+        foreach (Human student in LevelBuilder.FindStudents())
+        {
+            SerializedObject data = new SerializedObject(student);
+            data.FindProperty(setting).floatValue = value;
+            data.ApplyModifiedProperties();
+        }
+    }
+
+    public static void SetWaitTime(Transform point, float seconds)
+    {
+        Patrol_Point stop = point.GetComponent<Patrol_Point>();
+        if (stop == null) stop = Undo.AddComponent<Patrol_Point>(point.gameObject);
+
+        Undo.RecordObject(stop, "Change waiting time");
+        stop.wait_seconds = seconds;
+        EditorUtility.SetDirty(stop);
+    }
+
+    public static float FindWaitTime(Transform point)
+    {
+        return point.TryGetComponent(out Patrol_Point stop) ? stop.wait_seconds : LevelBuilder.FindTeacher().wait_time;
     }
 
     // Gives the patrol points to the teacher, and puts the teacher at the first one
@@ -260,27 +298,5 @@ public static class SandboxScene
         }
 
         return null;
-    }
-
-    // ---------- Creating a level ----------
-
-    // Saves a copy of the sandbox as a new scene. The sandbox stays open and unchanged.
-    public static string CreateLevel(string levelName)
-    {
-        if (!AssetDatabase.IsValidFolder(LevelBuilder.Levels_Folder))
-            AssetDatabase.CreateFolder("Assets/Scenes", "Levels");
-
-        UpdateRoute();
-        string path = LevelBuilder.GetLevelPath(levelName);
-        if (!EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), path, true))
-        {
-            Debug.LogError("Could not create the level at " + path);
-            return null;
-        }
-
-        AssetDatabase.ImportAsset(path);
-        LevelBuilder.AddToBuildList(path);
-        Debug.Log("Created level: " + path);
-        return path;
     }
 }

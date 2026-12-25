@@ -21,6 +21,7 @@ public class Student_Head : MonoBehaviour
     private void Start()
     {
         currentRotation = head.localRotation;
+        animator.keepAnimatorStateOnDisable = true; // students are switched off and on between levels
 
         // start at a random moment, so the students don't all move together
         animator.speed = looking_around_speed;

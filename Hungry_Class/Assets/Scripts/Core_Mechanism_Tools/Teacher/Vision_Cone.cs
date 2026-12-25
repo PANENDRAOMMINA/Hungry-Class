@@ -33,6 +33,12 @@ public class Vision_Cone : MonoBehaviour
         Destroy(mesh);
     }
 
+    // Used by LevelManager. The new distance is visible after the next SetAngle.
+    public void SetDistance(float distance)
+    {
+        view_distance = distance;
+    }
+
     // angle is the full width of the view in degrees, with straight ahead in the middle
     public void SetAngle(float angle)
     {

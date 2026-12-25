@@ -5,8 +5,10 @@ using UnityEngine.UI;
 
    - Starts with a random amount of energy (0 = starving, 100 = full).
    - Loses energy over time. If it reaches 0, the game is lost.
-   - Gains energy by eating. At 100 the student is satisfied and stops getting hungry.
-   - When every student is satisfied, the GameManager ends the game with a win. */
+   - Gains energy by eating.
+   - Goal "fill to full": at 100 the student is satisfied and stops getting hungry.
+     When every student is satisfied, the GameManager ends the game with a win.
+   - Goal "keep alive": the student keeps getting hungry until the time is up. */
 
 public class Human : MonoBehaviour
 {
@@ -38,6 +40,20 @@ public class Human : MonoBehaviour
     {
         SetEnergy(Random.Range(minStartEnergy, maxStartEnergy));
         Debug.Log(name + " starts with " + energy.ToString("0") + " energy");
+    }
+
+    // Used by LevelManager: makes the student ready for a new level
+    public void Setup(float minStart, float maxStart, float lostPerSecond)
+    {
+        minStartEnergy = minStart;
+        maxStartEnergy = maxStart;
+        energyLostPerSecond = lostPerSecond;
+
+        IsSatisfied = false;
+        is_eating = false;
+        had_food = false;
+        Eating_Bar.gameObject.SetActive(false);
+        SetEnergy(Random.Range(minStartEnergy, maxStartEnergy));
     }
 
     private void Update()
@@ -75,7 +91,7 @@ public class Human : MonoBehaviour
         SetEnergy(energy + foodEnergy);
         Debug.Log(name + " ate " + foodEnergy + " energy and now has " + energy.ToString("0"));
 
-        if (energy >= Full_Energy)
+        if (GameManager._instance.Goal == GameGoal.FillToFull && energy >= Full_Energy)
             BecomeSatisfied();
     }
 

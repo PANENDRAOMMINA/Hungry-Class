@@ -1,22 +1,24 @@
+using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /* The Sandbox window. Open it from the top menu: Hungry Class > Sandbox.
 
    Choose a tool here and click in the Scene view to place things. When the level is finished,
-   Create New Level makes a new scene from it.
+   save it as one of the levels of the game.
 
    This script draws the window. SandboxPlacer handles the mouse in the Scene view,
-   SandboxDrawing shows the route and foods, and SandboxScene does the work. */
+   SandboxDrawing shows the route and foods, SandboxScene does the work, LevelFiles opens and saves levels,
+   and LevelGenerator makes 12 levels. */
 
 public class SandboxWindow : EditorWindow
 {
     private static readonly string[] Tool_Names = { "Normal Unity", "Students", "Patrol points" };
 
-    [SerializeField] private string newLevelName = "";
-    [SerializeField] private string lastCreatedLevel = ""; // the path of the scene
+    [SerializeField] private int chosenLevel; // 0 is the first level
+    [SerializeField] private int seed = 1;    // for Generate 12 Levels
     [SerializeField] private Vector2 scroll;
 
     // ---------- Opening ----------
@@ -52,7 +54,6 @@ public class SandboxWindow : EditorWindow
     private void OnEnable()
     {
         LevelSettingsGUI.FindFoods();
-        if (string.IsNullOrEmpty(newLevelName)) newLevelName = LevelNames.FindFree();
 
         SceneView.duringSceneGui += OnSceneView;
         Camera.onPreCull += OnCameraDraws;
@@ -138,9 +139,10 @@ public class SandboxWindow : EditorWindow
 
         scroll = EditorGUILayout.BeginScrollView(scroll);
         DrawTools();
+        DrawSelected();
         DrawSettings(settings);
         bool levelIsFine = DrawChecks(settings);
-        DrawCreateButton(levelIsFine);
+        DrawLevels(levelIsFine);
         EditorGUILayout.EndScrollView();
     }
 
@@ -175,27 +177,75 @@ public class SandboxWindow : EditorWindow
         return isItem ? selected : null;
     }
 
+    // Settings of the student or patrol point you clicked
+    private static void DrawSelected()
+    {
+        Transform item = FindSelectedItem();
+        if (item == null) return;
+
+        EditorGUI.BeginChangeCheck();
+
+        if (item.TryGetComponent(out Human _))
+        {
+            LevelSettingsGUI.Title("Selected student");
+            float energy = Mathf.Round(EditorGUILayout.Slider("Starting energy", SandboxScene.FindStartEnergy(item).x, 1, 99));
+            if (EditorGUI.EndChangeCheck()) SandboxScene.SetStartEnergy(item, energy, energy);
+        }
+        else
+        {
+            LevelSettingsGUI.Title("Selected stop: " + item.name);
+            float seconds = EditorGUILayout.Slider("Seconds at this stop", SandboxScene.FindWaitTime(item), 0, 10);
+            if (EditorGUI.EndChangeCheck()) SandboxScene.SetWaitTime(item, seconds);
+        }
+    }
+
     // Each part is only applied when you change something in it
     private void DrawSettings(LevelSettings settings)
     {
         EditorGUI.BeginChangeCheck();
-        LevelSettingsGUI.Title("Students: " + SandboxScene.FindStudents().Count);
-        LevelSettingsGUI.DrawStudentEnergy(settings);
-        if (EditorGUI.EndChangeCheck()) LevelBuilder.ApplyStudentEnergy(settings);
+        LevelSettingsGUI.DrawGoal(settings);
+        LevelSettingsGUI.DrawTimer(settings);
+        if (EditorGUI.EndChangeCheck()) LevelBuilder.ApplyGoalAndTimer(settings);
+
+        DrawAllStudents(settings);
 
         EditorGUI.BeginChangeCheck();
         LevelSettingsGUI.DrawFoods(settings);
         if (EditorGUI.EndChangeCheck()) LevelBuilder.ApplyFoods(settings);
 
         EditorGUI.BeginChangeCheck();
+        float oldWaitTime = settings.waitTime;
         LevelSettingsGUI.DrawTeacher(settings);
-        if (EditorGUI.EndChangeCheck()) LevelBuilder.ApplyTeacher(settings);
-
-        EditorGUI.BeginChangeCheck();
-        LevelSettingsGUI.DrawTimer(settings);
-        if (EditorGUI.EndChangeCheck()) LevelBuilder.ApplyTimer(settings);
+        if (EditorGUI.EndChangeCheck())
+        {
+            LevelBuilder.ApplyTeacher(settings);
+            if (settings.waitTime != oldWaitTime)
+                SandboxScene.FindPatrolPoints().ForEach(point => SandboxScene.SetWaitTime(point, settings.waitTime));
+        }
 
         if (GUI.changed) SceneView.RepaintAll();
+    }
+
+    // Changes all students at once. Only what you change is applied, so students keep their own energy.
+    private static void DrawAllStudents(LevelSettings settings)
+    {
+        float oldMin = Mathf.Round(settings.minStartEnergy);
+        float oldMax = Mathf.Round(settings.maxStartEnergy);
+        float oldLoss = settings.energyLostPerSecond;
+
+        EditorGUI.BeginChangeCheck();
+        LevelSettingsGUI.Title("All students: " + SandboxScene.FindStudents().Count);
+        LevelSettingsGUI.DrawStudentEnergy(settings);
+        if (!EditorGUI.EndChangeCheck()) return;
+
+        if (settings.energyLostPerSecond != oldLoss)
+            SandboxScene.SetForAllStudents("energyLostPerSecond", settings.energyLostPerSecond);
+
+        if (settings.minStartEnergy != oldMin || settings.maxStartEnergy != oldMax)
+        {
+            SandboxScene.SetForAllStudents("minStartEnergy", settings.minStartEnergy);
+            SandboxScene.SetForAllStudents("maxStartEnergy", settings.maxStartEnergy);
+        }
     }
 
     // Returns false when there is a mistake that has to be fixed first
@@ -210,46 +260,76 @@ public class SandboxWindow : EditorWindow
             return false;
         }
 
-        LevelChecker.Result result = LevelChecker.Check(settings, SandboxScene.FindStudents().Count);
+        List<float> energies = SandboxScene.FindStudents()
+            .Select(student => SandboxScene.FindStartEnergy(student))
+            .Select(energy => (energy.x + energy.y) / 2)
+            .ToList();
+        LevelChecker.Result result = LevelChecker.Check(settings, energies);
         EditorGUILayout.HelpBox(result.message, result.canBeWon ? MessageType.Info : MessageType.Warning);
         return true;
     }
 
-    private void DrawCreateButton(bool levelIsFine)
+    // ---------- Levels of the game ----------
+
+    private void DrawLevels(bool levelIsFine)
     {
-        LevelSettingsGUI.Title("Create a level from this sandbox");
-        newLevelName = EditorGUILayout.TextField("Name", newLevelName);
+        LevelSettingsGUI.Title("Levels of the game");
+        LevelList list = LevelFiles.FindList();
 
-        string nameMistake = LevelNames.FindMistake(newLevelName);
-        if (nameMistake != null) EditorGUILayout.HelpBox(nameMistake, MessageType.Error);
-
-        bool create;
-        using (new EditorGUI.DisabledScope(!levelIsFine || nameMistake != null))
-            create = GUILayout.Button("Create New Level", GUILayout.Height(30));
-
-        if (create)
+        if (list.levels.Count > 0)
         {
-            CreateLevel();
-            GUIUtility.ExitGUI();
+            string[] names = list.levels.Select((level, i) => "Level " + (i + 1)).ToArray();
+            chosenLevel = Mathf.Clamp(EditorGUILayout.Popup("Level", chosenLevel, names), 0, names.Length - 1);
+
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Open in Sandbox", GUILayout.Height(26))) OpenLevel(list.levels[chosenLevel]);
+            using (new EditorGUI.DisabledScope(!levelIsFine))
+            {
+                if (GUILayout.Button("Save to Level " + (chosenLevel + 1), GUILayout.Height(26))) SaveLevel(list.levels[chosenLevel]);
+            }
+            EditorGUILayout.EndHorizontal();
         }
 
-        if (!string.IsNullOrEmpty(lastCreatedLevel) && GUILayout.Button("Open " + System.IO.Path.GetFileNameWithoutExtension(lastCreatedLevel)))
+        using (new EditorGUI.DisabledScope(!levelIsFine))
         {
-            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-                EditorSceneManager.OpenScene(lastCreatedLevel);
-            GUIUtility.ExitGUI();
+            if (GUILayout.Button("Save as New Level at the End"))
+            {
+                SaveLevel(LevelFiles.AddLevel());
+                chosenLevel = list.levels.Count - 1;
+            }
         }
+
+        EditorGUILayout.Space(6);
+        seed = EditorGUILayout.IntField(new GUIContent("Seed", "Another number gives other levels"), seed);
+        if (GUILayout.Button("Generate 12 Levels")) GenerateLevels();
     }
 
-    private void CreateLevel()
+    private void OpenLevel(LevelData level)
     {
-        string path = SandboxScene.CreateLevel(newLevelName);
-        if (path == null) return;
+        LevelFiles.Open(level);
+        ShowNotification(new GUIContent("Opened level " + (chosenLevel + 1)));
+        SceneView.RepaintAll();
+        GUIUtility.ExitGUI(); // the settings above were drawn for the old level
+    }
 
-        lastCreatedLevel = path;
-        ShowNotification(new GUIContent("Created " + newLevelName));
-        EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<SceneAsset>(path)); // shows it in the Project window
-        newLevelName = LevelNames.FindFree();
-        GUI.FocusControl(null); // otherwise the text field keeps showing the old name
+    private void SaveLevel(LevelData level)
+    {
+        LevelFiles.Save(level);
+        ShowNotification(new GUIContent("Saved"));
+    }
+
+    private void GenerateLevels()
+    {
+        bool confirmed = EditorUtility.DisplayDialog("Generate 12 levels?",
+            "Levels 1 to 12 are replaced, so changes you made to them are lost. The sandbox itself stays the same.",
+            "Generate", "Cancel");
+
+        if (confirmed)
+        {
+            LevelGenerator.GenerateAll(seed);
+            ShowNotification(new GUIContent("Generated 12 levels"));
+        }
+
+        GUIUtility.ExitGUI();
     }
 }

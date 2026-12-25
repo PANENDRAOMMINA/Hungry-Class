@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d7612739e694141820a6f43f1a48107, type: 3}
+  m_Name: Level_01
+  m_EditorClassIdentifier: Assembly-CSharp::LevelData
+  goal: 0
+  roundSeconds: 45
+  students:
+  - position: {x: -2.2, y: 2.6}
+    minStartEnergy: 65
+    maxStartEnergy: 65
+  - position: {x: 2.2, y: 2.6}
+    minStartEnergy: 64
+    maxStartEnergy: 64
+  energyLostPerSecond: 0.5
+  foods:
+  - prefab: {fileID: 2792598530479705365, guid: 58a38a060875f5249b3a2128eb1d42f5, type: 3}
+    amount: 6
+  patrolStops:
+  - position: {x: -5, y: -4.5}
+    waitSeconds: 2
+  - position: {x: -5, y: 4.2}
+    waitSeconds: 2
+  toAndFro: 1
+  walkSpeed: 1.5
+  extendedView: 0
+  normalAngle: 60
+  extendedAngle: 90
+  viewDistance: 7

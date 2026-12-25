@@ -10,6 +10,7 @@ public static class LevelSettingsGUI
     private static GameObject[] foodPrefabs = new GameObject[0]; // every food that can be put on the stall
     private static string[] foodNames = new string[0];
 
+    private static readonly string[] Goal_Names = { "Fill to 100", "Keep alive" }; // same order as GameGoal
     private static readonly string[] Movement_Names = { "Full shape", "To and fro" };
 
     // A food can be used when its prefab has a Food_Item script and takes time to eat
@@ -20,6 +21,17 @@ public static class LevelSettingsGUI
             .Where(prefab => prefab.TryGetComponent(out Food_Item food) && food.Eating_Time > 0)
             .ToArray();
         foodNames = foodPrefabs.Select(prefab => prefab.name).ToArray();
+    }
+
+    public static void DrawGoal(LevelSettings settings)
+    {
+        Title("Game goal");
+        settings.goal = (GameGoal)GUILayout.Toolbar((int)settings.goal, Goal_Names);
+
+        string explanation = settings.goal == GameGoal.FillToFull
+            ? "Win: every student reaches 100 before the time is up"
+            : "Win: no student reaches 0 until the time is up";
+        EditorGUILayout.LabelField(explanation, EditorStyles.miniLabel);
     }
 
     public static void DrawStudentEnergy(LevelSettings settings)

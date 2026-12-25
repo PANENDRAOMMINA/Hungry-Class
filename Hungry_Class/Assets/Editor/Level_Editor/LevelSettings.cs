@@ -12,6 +12,9 @@ public class LevelSettings
     public const int Max_Students_Per_Row = 3;
     public const int Max_Foods = 5;
 
+    // Goal
+    public GameGoal goal = GameGoal.FillToFull;
+
     // Students
     public int rows = 1;
     public int studentsPerRow = 2;

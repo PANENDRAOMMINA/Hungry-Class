@@ -35,6 +35,12 @@ public class TapToFeed : MonoBehaviour
             TapStudent(student);
     }
 
+    // Used by LevelManager before a new level starts
+    public void PutFoodBack()
+    {
+        PickFood(null);
+    }
+
     private void TapFood(Food_Item food)
     {
         if (food.Being_Eaten) return;

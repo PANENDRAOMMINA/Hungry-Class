@@ -18,7 +18,7 @@ public class MenuManager : MonoBehaviour
     public void play()
     {
         AudioManager.PlayClick();
-        SceneManager.LoadScene(1);
+        SceneManager.LoadScene("Game");
     }
 
     public void exit()
@@ -52,8 +52,11 @@ public class MenuManager : MonoBehaviour
     public void Restart()
     {
         AudioManager.PlayClick();
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-      
+
+        if (LevelManager.Instance != null)
+            LevelManager.Instance.RestartLevel(); // all levels are in one scene, so only the level starts again
+        else
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     public void SettingsEnable()

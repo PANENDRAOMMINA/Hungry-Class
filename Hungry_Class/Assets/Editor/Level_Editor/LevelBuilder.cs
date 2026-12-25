@@ -30,8 +30,6 @@ public static class LevelBuilder
     private const float Student_To_Route_Side = 2.2f;
     private const float Student_To_Route_Back = 1.8f;
 
-    private const float Space_Between_Foods = 2f;
-
     // ---------- Creating ----------
 
     public static string GetLevelPath(string levelName)
@@ -107,10 +105,10 @@ public static class LevelBuilder
             settings.rows = Mathf.Clamp(rows, 1, LevelSettings.Max_Rows);
             settings.studentsPerRow = Mathf.Clamp(Mathf.CeilToInt((float)students.Length / rows), 1, LevelSettings.Max_Students_Per_Row);
 
-            SerializedObject student = new SerializedObject(students[0]);
-            settings.minStartEnergy = student.FindProperty("minStartEnergy").floatValue;
-            settings.maxStartEnergy = student.FindProperty("maxStartEnergy").floatValue;
-            settings.energyLostPerSecond = student.FindProperty("energyLostPerSecond").floatValue;
+            List<SerializedObject> data = students.Select(student => new SerializedObject(student)).ToList();
+            settings.minStartEnergy = data.Min(student => student.FindProperty("minStartEnergy").floatValue);
+            settings.maxStartEnergy = data.Max(student => student.FindProperty("maxStartEnergy").floatValue);
+            settings.energyLostPerSecond = data[0].FindProperty("energyLostPerSecond").floatValue;
         }
 
         foreach (Food_Item_Spawn food in Object.FindFirstObjectByType<Stall>().Food_Item_Spawn)
@@ -129,6 +127,7 @@ public static class LevelBuilder
 
         SerializedObject gameManager = new SerializedObject(Object.FindFirstObjectByType<GameManager>());
         settings.roundSeconds = gameManager.FindProperty("totalTime").intValue;
+        settings.goal = (GameGoal)gameManager.FindProperty("goal").enumValueIndex;
 
         return settings;
     }
@@ -148,7 +147,7 @@ public static class LevelBuilder
         ApplyStudentEnergy(settings);
         ApplyFoods(settings);
         ApplyTeacher(settings);
-        ApplyTimer(settings);
+        ApplyGoalAndTimer(settings);
 
         Scene level = SceneManager.GetActiveScene();
         EditorSceneManager.MarkSceneDirty(level);
@@ -257,17 +256,11 @@ public static class LevelBuilder
             {
                 Food_Item = settings.foods[i].prefab,
                 Number_of_Fooditems = settings.foods[i].amount,
-                Basket_Position_Left = FindFoodX(i, settings.foods.Count)
+                Basket_Position_Left = Stall.FindFoodX(i, settings.foods.Count)
             };
         }
 
         EditorUtility.SetDirty(stall);
-    }
-
-    // How far left or right a food is on the stall
-    public static float FindFoodX(int index, int foodCount)
-    {
-        return CentredPosition(index, foodCount, Space_Between_Foods);
     }
 
     public static void ApplyTeacher(LevelSettings settings)
@@ -286,10 +279,11 @@ public static class LevelBuilder
         cone.ApplyModifiedProperties();
     }
 
-    public static void ApplyTimer(LevelSettings settings)
+    public static void ApplyGoalAndTimer(LevelSettings settings)
     {
         SerializedObject gameManager = new SerializedObject(Object.FindFirstObjectByType<GameManager>());
         gameManager.FindProperty("totalTime").intValue = settings.roundSeconds;
+        gameManager.FindProperty("goal").enumValueIndex = (int)settings.goal;
         gameManager.ApplyModifiedProperties();
     }
 }

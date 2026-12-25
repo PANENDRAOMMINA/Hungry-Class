@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d7612739e694141820a6f43f1a48107, type: 3}
+  m_Name: Level_06
+  m_EditorClassIdentifier: Assembly-CSharp::LevelData
+  goal: 0
+  roundSeconds: 55
+  students:
+  - position: {x: -2.2, y: 5.8}
+    minStartEnergy: 49
+    maxStartEnergy: 49
+  - position: {x: 2.2, y: 5.8}
+    minStartEnergy: 64
+    maxStartEnergy: 64
+  - position: {x: -2.2, y: 2.6}
+    minStartEnergy: 63
+    maxStartEnergy: 63
+  - position: {x: 2.2, y: 2.6}
+    minStartEnergy: 51
+    maxStartEnergy: 51
+  - position: {x: 0, y: -0.60000014}
+    minStartEnergy: 49
+    maxStartEnergy: 49
+  energyLostPerSecond: 0.72727275
+  foods:
+  - prefab: {fileID: 2792598530479705365, guid: 58a38a060875f5249b3a2128eb1d42f5, type: 3}
+    amount: 8
+  - prefab: {fileID: 6543965700715720217, guid: 300ff6b668a6f3048826d4858009fd92, type: 3}
+    amount: 7
+  - prefab: {fileID: 8725442909243769440, guid: f8d833c350f42454a99c3c841fa99eab, type: 3}
+    amount: 7
+  patrolStops:
+  - position: {x: -5, y: -4.5}
+    waitSeconds: 2
+  - position: {x: 5, y: -4.5}
+    waitSeconds: 2
+  - position: {x: 5, y: 7.4}
+    waitSeconds: 2
+  - position: {x: -5, y: 7.4}
+    waitSeconds: 2
+  toAndFro: 0
+  walkSpeed: 1.9545455
+  extendedView: 1
+  normalAngle: 60
+  extendedAngle: 90
+  viewDistance: 7.4545455

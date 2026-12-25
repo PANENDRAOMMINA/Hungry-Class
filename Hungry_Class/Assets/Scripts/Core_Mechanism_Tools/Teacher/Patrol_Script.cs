@@ -19,7 +19,7 @@ public class Patrol_Script : MonoBehaviour
     [SerializeField] private float walk_speed = 2f;
 
     [Header("Stopping at a point")]
-    public float wait_time = 2f; // seconds the teacher stays at each point
+    public float wait_time = 2f; // seconds the teacher stays at each point (a Patrol_Point can have its own time)
     [SerializeField] private float turn_speed = 240f; // degrees per second
 
     [Header("View (angle of the red cone in degrees)")]
@@ -44,8 +44,32 @@ public class Patrol_Script : MonoBehaviour
         cone = GetComponentInChildren<Vision_Cone>();
     }
 
+    // In the Game scene there are no points yet, there LevelManager calls Setup for every level
     private void Start()
     {
+        if (patrol_points.Length > 0) StartPatrol();
+    }
+
+    // Used by LevelManager: makes the teacher ready for a new level
+    public void Setup(LevelData level, GameObject[] points)
+    {
+        patrol_points = points;
+        to_and_fro = level.toAndFro;
+        walk_speed = level.walkSpeed;
+        extended_view = level.extendedView;
+        normal_angle = level.normalAngle;
+        extended_angle = level.extendedAngle;
+        cone.SetDistance(level.viewDistance);
+
+        agent.Warp(points[0].transform.position);
+        StartPatrol();
+    }
+
+    private void StartPatrol()
+    {
+        StopAllCoroutines();
+        Stop = false;
+
         agent.speed = walk_speed;
         currentAngle = normal_angle;
         cone.SetAngle(currentAngle);
@@ -62,7 +86,7 @@ public class Patrol_Script : MonoBehaviour
         while (!Stop)
         {
             yield return WalkTo(patrol_points[pointIndex].transform.position);
-            yield return WatchClass();
+            yield return WatchClass(FindWaitTime(patrol_points[pointIndex]));
 
             if (to_and_fro)
             {
@@ -74,6 +98,11 @@ public class Patrol_Script : MonoBehaviour
                 pointIndex = (pointIndex + 1) % patrol_points.Length; // back to 0 after the last point
             }
         }
+    }
+
+    private float FindWaitTime(GameObject point)
+    {
+        return point.TryGetComponent(out Patrol_Point stop) ? stop.wait_seconds : wait_time;
     }
 
     // Used by to and fro: turns around at the last point and at the first point
@@ -97,14 +126,14 @@ public class Patrol_Script : MonoBehaviour
             yield return null;
     }
 
-    private IEnumerator WatchClass()
+    private IEnumerator WatchClass(float seconds)
     {
-        for (float elapsed = 0; elapsed < wait_time; elapsed += Time.deltaTime)
+        for (float elapsed = 0; elapsed < seconds; elapsed += Time.deltaTime)
         {
             TurnTowards(classCentre);
 
             // narrow the view again just before walking on
-            bool almostLeaving = elapsed > wait_time - view_change_time;
+            bool almostLeaving = elapsed > seconds - view_change_time;
             ChangeViewTowards(extended_view && !almostLeaving ? extended_angle : normal_angle);
 
             yield return null;

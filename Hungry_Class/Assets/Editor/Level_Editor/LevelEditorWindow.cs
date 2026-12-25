@@ -72,6 +72,7 @@ public class LevelEditorWindow : EditorWindow
         }
 
         scroll = EditorGUILayout.BeginScrollView(scroll);
+        LevelSettingsGUI.DrawGoal(settings);
         DrawStudents();
         LevelSettingsGUI.DrawFoods(settings);
         LevelSettingsGUI.DrawTeacher(settings);
