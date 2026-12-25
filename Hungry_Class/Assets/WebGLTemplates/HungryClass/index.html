@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>Unity Web Player | {{{ PRODUCT_NAME }}}</title>
+#if SHOW_DIAGNOSTICS
+    <link rel="stylesheet" href="<<<TemplateData/diagnostics.css>>>">
+    <script src="<<<TemplateData/diagnostics.js>>>"></script>
+#endif
+  </head>
+  <body style="background: #231F20; display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; overflow: hidden; padding: 0; border: 0; margin: 0; font-family: sans-serif; color: #fff;">
+    <canvas id="unity-canvas" width={{{ WIDTH }}} height={{{ HEIGHT }}} tabindex="-1" style="background: {{{ BACKGROUND_FILENAME ? 'url(\'Build/' + BACKGROUND_FILENAME.replace(/'/g, '%27') + '\') center / cover' : BACKGROUND_COLOR }}}; display: block;"></canvas>
+#if SHOW_DIAGNOSTICS
+    <div id="unity-footer">
+        <img id="diagnostics-icon" src="TemplateData/webmemd-icon.png">
+    </div>
+#endif
+    <script>
+      if (location.protocol === "file:") {
+        document.body.innerHTML =
+          '<div style="max-width:460px;padding:24px;text-align:center;line-height:1.5;">' +
+          '<h2>Run via a local web server</h2>' +
+          '<p>Unity WebGL cannot load compressed build files directly from <code>file://</code>.</p>' +
+          '<p>Double-click <code>Builds\\Start_WebGL.bat</code> or use <b>File &rarr; Build And Run</b> in Unity.</p>' +
+          '</div>';
+      } else {
+        var canvas = document.querySelector("#unity-canvas");
+
+        function fitCanvas() {
+          if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+            canvas.style.width = "100%";
+            canvas.style.height = "100%";
+            canvas.style.position = "fixed";
+            canvas.style.left = "0";
+            canvas.style.top = "0";
+            return;
+          }
+          // Preserve portrait 9:16 aspect ratio and fit inside any desktop window without scrollbars.
+          var targetAspect = 9 / 16;
+          var vw = window.innerWidth;
+          var vh = window.innerHeight;
+          var w = vw;
+          var h = w / targetAspect;
+          if (h > vh) {
+            h = vh;
+            w = h * targetAspect;
+          }
+          canvas.style.width = Math.floor(w) + "px";
+          canvas.style.height = Math.floor(h) + "px";
+        }
+
+        if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+          var meta = document.createElement('meta');
+          meta.name = 'viewport';
+          meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
+          document.getElementsByTagName('head')[0].appendChild(meta);
+#if SHOW_DIAGNOSTICS
+          let diagnostics_icon = document.getElementById("diagnostics-icon");
+          diagnostics_icon.style.position = "fixed";
+          diagnostics_icon.style.bottom = "10px";
+          diagnostics_icon.style.right = "0px";
+          canvas.after(diagnostics_icon);
+#endif
+        }
+
+        fitCanvas();
+        window.addEventListener("resize", fitCanvas);
+
+        var loaderScript = document.createElement("script");
+        loaderScript.src = "Build/{{{ LOADER_FILENAME }}}";
+        loaderScript.onload = () => {
+          createUnityInstance(canvas, {
+            arguments: [],
+            dataUrl: "Build/{{{ DATA_FILENAME }}}",
+            frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+            workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+            codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+            symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+            streamingAssetsUrl: "StreamingAssets",
+            companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+            productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+            productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+          }).then((unityInstance) => {
+#if SHOW_DIAGNOSTICS
+            document.getElementById("diagnostics-icon").onclick = () => {
+              unityDiagnostics.openDiagnosticsDiv(unityInstance.GetMetricsInfo);
+            };
+#endif
+          }).catch((message) => {
+            alert(message);
+          });
+        };
+        document.body.appendChild(loaderScript);
+      }
+    </script>
+  </body>
+</html>
